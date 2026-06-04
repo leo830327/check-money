@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>童顏漾 結帳</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f7f5f2;
+  --surface: #ffffff;
+  --border: #e8e4de;
+  --text: #1c1a17;
+  --muted: #9a9590;
+  --accent: #b8925a;
+  --accent-light: #f5ead8;
+  --receipt: #2a6b5e;
+  --receipt-bg: #eaf4f2;
+  --invoice: #7a4e2a;
+  --invoice-bg: #f7ede0;
+  --danger: #c0392b;
+  --safe: #27ae60;
+  --tab-h: 52px;
+  --header-h: 56px;
+  --cart-peek: 72px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'Noto Sans TC', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* ─── HEADER ─── */
+.header {
+  height: var(--header-h);
+  background: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+.header-title { color: #fff; font-size: 15px; font-weight: 500; letter-spacing: 0.06em; }
+.header-date { color: var(--accent); font-family: 'DM Mono', monospace; font-size: 11px; }
+
+/* ─── TAB BAR ─── */
+.tabs {
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex-shrink: 0;
+  padding: 0 14px;
+  height: var(--tab-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+  gap: 2px;
+  transition: all 0.15s;
+  min-width: 64px;
+}
+.tab-icon { font-size: 16px; }
+.tab-name { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.tab.active { border-bottom-color: var(--accent); }
+.tab.active .tab-name { color: var(--accent); font-weight: 500; }
+
+/* ─── ITEMS SCROLL ─── */
+.items-wrap {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px calc(var(--cart-peek) + 20px);
+}
+
+.item-row {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.item-row.selected { border-color: var(--accent); }
+
+.item-main {
+  display: flex;
+  align-items: center;
+  padding: 13px 14px;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.item-info { flex: 1; min-width: 0; }
+.item-name { font-size: 13px; font-weight: 500; line-height: 1.3; margin-bottom: 4px; }
+.item-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.item-price {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.tag {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.tag-r { background: var(--receipt-bg); color: var(--receipt); }
+.tag-i { background: var(--invoice-bg); color: var(--invoice); }
+
+/* ─── TOGGLE CHECK ─── */
+.item-toggle {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+  font-size: 13px;
+  color: transparent;
+}
+.item-row.selected .item-toggle {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+/* ─── QTY CONTROLS (shown when selected) ─── */
+.item-controls {
+  display: none;
+  padding: 10px 14px 13px;
+  border-top: 1px solid var(--border);
+  gap: 10px;
+  flex-direction: column;
+}
+.item-row.selected .item-controls { display: flex; }
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ctrl-label { font-size: 12px; color: var(--muted); flex: 1; }
+
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.qty-btn {
+  width: 36px; height: 32px;
+  border: none;
+  background: var(--bg);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text);
+  line-height: 1;
+  transition: background 0.1s;
+}
+.qty-btn:active { background: var(--border); }
+.qty-num {
+  min-width: 36px;
+  text-align: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  background: white;
+  height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+/* custom price input */
+.price-input-wrap { display: flex; align-items: center; gap: 6px; }
+.price-prefix { font-size: 13px; color: var(--muted); }
+.price-input {
+  width: 100px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+.price-input:focus { outline: none; border-color: var(--accent); }
+
+.ctrl-subtotal {
+  text-align: right;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* ─── CART SHEET (bottom) ─── */
+.cart-sheet {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  border-top: 1.5px solid var(--border);
+  border-radius: 20px 20px 0 0;
+  z-index: 20;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.08);
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+}
+.cart-sheet.collapsed { transform: translateX(-50%) translateY(calc(100% - var(--cart-peek))); }
+
+/* Handle */
+.cart-handle-area {
+  padding: 10px 16px 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cart-handle {
+  width: 36px; height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 0 auto 10px;
+}
+.cart-peek-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+.cart-peek-left { display: flex; align-items: center; gap: 8px; }
+.cart-title { font-size: 14px; font-weight: 500; }
+.cart-badge {
+  background: var(--accent);
+  color: white;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-family: 'DM Mono', monospace;
+}
+.cart-total-peek {
+  font-family: 'DM Mono', monospace;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Expanded content */
+.cart-expanded {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  min-height: 0;
+}
+.cart-sheet.collapsed .cart-expanded { display: none; }
+
+.cart-subtotals {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sub-block {
+  flex: 1;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.sub-type { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+.sub-tag { display: inline-block; margin-bottom: 4px; }
+.sub-amount {
+  font-family: 'DM Mono', monospace;
+  font-size: 15px;
+  font-weight: 500;
+}
+.sub-amount.receipt { color: var(--receipt); }
+.sub-amount.invoice { color: var(--invoice); }
+
+.cart-list { padding: 8px 16px; }
+.cart-item {
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+.cart-item:last-child { border-bottom: none; }
+.ci-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ci-dot.r { background: var(--receipt); }
+.ci-dot.i { background: var(--invoice); }
+.ci-info { flex: 1; min-width: 0; }
+.ci-name { font-size: 12px; line-height: 1.3; }
+.ci-detail { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.ci-amount { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; }
+.ci-del { color: var(--muted); font-size: 16px; padding: 4px; cursor: pointer; }
+.ci-del:active { color: var(--danger); }
+
+.cart-actions {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.btn-clear {
+  flex: 1;
+  padding: 13px;
+  border: 1.5px solid var(--border);
+  background: none;
+  border-radius: 10px;
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.btn-clear:active { border-color: var(--danger); color: var(--danger); }
+.btn-print {
+  flex: 2;
+  padding: 13px;
+  border: none;
+  background: var(--text);
+  color: white;
+  border-radius: 10px;
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-print:active { background: #333; }
+
+.empty-msg {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 24px 0;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">童顏漾｜結帳</span>
+  <span class="header-date" id="dateStr"></span>
+</div>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="items-wrap" id="itemsWrap"></div>
+
+<!-- Cart Sheet -->
+<div class="cart-sheet collapsed" id="cartSheet">
+  <div class="cart-handle-area" id="cartHandle">
+    <div class="cart-handle"></div>
+    <div class="cart-peek-row">
+      <div class="cart-peek-left">
+        <span class="cart-title">費用明細</span>
+        <span class="cart-badge" id="cartBadge">0 項</span>
+      </div>
+      <span class="cart-total-peek" id="cartPeekTotal">$0</span>
+    </div>
+  </div>
+  <div class="cart-expanded" id="cartExpanded">
+    <div class="cart-subtotals" id="cartSubtotals"></div>
+    <div class="cart-list" id="cartList"></div>
+    <div class="cart-actions">
+      <button class="btn-clear" onclick="clearCart()">清除</button>
+      <button class="btn-print" onclick="printReceipt()">列印明細</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const categories = [
+  {
+    id:'consult', icon:'🏥', name:'診療',
+    items:[
+      {id:'i01',name:'初診',price:2500,type:'r'},
+      {id:'i02',name:'複診',price:1500,type:'r'},
+      {id:'i03',name:'醫師診斷證明',price:500,type:'r'},
+    ]
+  },
+  {
+    id:'xray', icon:'🔬', name:'影像',
+    items:[
+      {id:'i04',name:'X-Ray 骨齡 左手',price:2500,type:'r'},
+      {id:'i05',name:'X-Ray 骨齡 膝蓋',price:2500,type:'r'},
+      {id:'i06',name:'X-Ray 骨齡 髖骨',price:2500,type:'r'},
+    ]
+  },
+  {
+    id:'blood', icon:'🧬', name:'生長因子',
+    items:[
+      {id:'i07',name:'長高套組（微量元素）',price:18000,type:'r'},
+      {id:'i08',name:'活力增高套組（單項過敏、重金屬）',price:28000,type:'r'},
+      {id:'i09',name:'全力增高套組（兩項過敏、重金屬）',price:38000,type:'r'},
+      {id:'i10',name:'定檢',price:8000,type:'r'},
+    ]
+  },
+  {
+    id:'hgh', icon:'💉', name:'生長激素',
+    items:[
+      {id:'i11',name:'生長激素針劑',price:null,type:'r',calcLabel:'金額（元）'},
+      {id:'i12',name:'輔助劑 HGH 分泌',price:3000,type:'r'},
+      {id:'i13',name:'口服 HGH',price:8000,type:'i'},
+      {id:'i14',name:'擦拭 HGH',price:6000,type:'i'},
+    ]
+  },
+  {
+    id:'suppress', icon:'🚫', name:'抑制早熟',
+    items:[
+      {id:'i15',name:'抑制針劑（三個月）',price:35000,type:'r'},
+      {id:'i16',name:'抑制口服',price:500,type:'r',qtyLabel:'顆',defaultQty:30},
+    ]
+  },
+  {
+    id:'drip', icon:'💧', name:'點滴注射',
+    items:[
+      {id:'i17',name:'補腦大補貼 點滴/肌肉',price:12000,type:'r'},
+      {id:'i18',name:'免疫大補貼 點滴',price:12000,type:'r'},
+      {id:'i19',name:'精準增高分子 點滴/肌肉',price:12000,type:'r'},
+    ]
+  },
+  {
+    id:'course', icon:'📚', name:'課程 HR',
+    items:[
+      {id:'i20',name:'脊椎檢測＋針劑',price:6500,type:'i'},
+      {id:'i21',name:'物理治療師課程',price:6500,type:'i'},
+      {id:'i22',name:'心理醫師課程',price:6500,type:'i'},
+      {id:'i23',name:'營養師課程',price:6500,type:'i'},
+      {id:'i24',name:'長高按摩課程',price:3000,type:'i'},
+      {id:'i25',name:'運動長高課程',price:3500,type:'i'},
+    ]
+  },
+  {
+    id:'nutrition', icon:'🧴', name:'營養品',
+    items:[
+      {id:'i26',name:'靄高配方 PLUS（1包）',price:15000,type:'i'},
+      {id:'i27',name:'高蛋白 High Protein',price:2500,type:'i'},
+      {id:'i28',name:'睡眠軟糖 Sleep',price:1200,type:'i'},
+      {id:'i29',name:'益生菌 Probiotics',price:5000,type:'i'},
+      {id:'i30',name:'精氨酸 Arginine',price:2500,type:'i'},
+      {id:'i31',name:'魚油 Fish Oil',price:3500,type:'i'},
+      {id:'i32',name:'鼻過敏',price:12000,type:'i'},
+      {id:'i33',name:'鋅 Zinc',price:1200,type:'i'},
+      {id:'i34',name:'鎂 Magnesium',price:1200,type:'i'},
+      {id:'i35',name:'鐵 Iron',price:1200,type:'i'},
+      {id:'i36',name:'K2/3 + D3',price:3000,type:'i'},
+      {id:'i37',name:'D3',price:1200,type:'i'},
+      {id:'i38',name:'鈣 Ca',price:1200,type:'i'},
+    ]
+  },
+];
+
+let activeTab = categories[0].id;
+let cart = {}; // id -> {item, qty, customPrice}
+let cartOpen = false;
+
+// date
+document.getElementById('dateStr').textContent =
+  new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'});
+
+// build tabs
+const tabsEl = document.getElementById('tabs');
+categories.forEach(cat => {
+  const t = document.createElement('div');
+  t.className = 'tab' + (cat.id === activeTab ? ' active' : '');
+  t.dataset.id = cat.id;
+  t.innerHTML = `<span class="tab-icon">${cat.icon}</span><span class="tab-name">${cat.name}</span>`;
+  t.onclick = () => {
+    activeTab = cat.id;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active', x.dataset.id===cat.id));
+    renderItems();
+    if (cartOpen) toggleCart();
+  };
+  tabsEl.appendChild(t);
+});
+
+function renderItems() {
+  const cat = categories.find(c=>c.id===activeTab);
+  const wrap = document.getElementById('itemsWrap');
+  wrap.innerHTML = '';
+
+  cat.items.forEach(item => {
+    const inCart = !!cart[item.id];
+    const entry = cart[item.id];
+
+    const row = document.createElement('div');
+    row.className = 'item-row' + (inCart ? ' selected' : '');
+    row.id = 'row-' + item.id;
+
+    const priceStr = item.price !== null
+      ? `<span class="item-price">$${item.price.toLocaleString()}</span>`
+      : `<span class="item-price" style="color:var(--muted);font-size:11px">需輸入金額</span>`;
+
+    const tagStr = item.type === 'r'
+      ? `<span class="tag tag-r">收據</span>`
+      : `<span class="tag tag-i">發票</span>`;
+
+    const qty = entry ? entry.qty : (item.defaultQty || 1);
+    const customPrice = entry ? (entry.customPrice || '') : '';
+    const subtotal = calcItemTotal(item, entry);
+
+    row.innerHTML = `
+      <div class="item-main" onclick="toggleItem('${item.id}')">
+        <div class="item-info">
+          <div class="item-name">${item.name}</div>
+          <div class="item-meta">${priceStr}${tagStr}</div>
+        </div>
+        <div class="item-toggle">✓</div>
+      </div>
+      <div class="item-controls">
+        ${item.calcLabel ? `
+          <div class="ctrl-row">
+            <span class="ctrl-label">${item.calcLabel}</span>
+            <div class="price-input-wrap">
+              <span class="price-prefix">$</span>
+              <input class="price-input" type="number" inputmode="numeric" placeholder="0"
+                value="${customPrice}"
+                onclick="event.stopPropagation()"
+                oninput="updateCustomPrice('${item.id}', this.value)">
+            </div>
+          </div>
+        ` : `
+          <div class="ctrl-row">
+            <span class="ctrl-label">${item.qtyLabel ? item.qtyLabel + ' 數量' : '數量'}</span>
+            <div class="qty-stepper">
+              <button class="qty-btn" onclick="changeQty('${item.id}',-1)">−</button>
+              <span class="qty-num" id="qn-${item.id}">${qty}</span>
+              <button class="qty-btn" onclick="changeQty('${item.id}',1)">＋</button>
+            </div>
+          </div>
+        `}
+        <div class="ctrl-row">
+          <span class="ctrl-label" style="color:var(--muted);font-size:11px">小計</span>
+          <span class="ctrl-subtotal" id="sub-${item.id}">${subtotal ? '$' + subtotal.toLocaleString() : '—'}</span>
+        </div>
+      </div>
+    `;
+    wrap.appendChild(row);
+  });
+}
+
+function calcItemTotal(item, entry) {
+  if (!entry) return 0;
+  const price = item.price !== null ? item.price : (entry.customPrice || 0);
+  return price * (entry.qty || 1);
+}
+
+function toggleItem(id) {
+  const item = findItem(id);
+  if (cart[id]) {
+    delete cart[id];
+  } else {
+    cart[id] = { item, qty: item.defaultQty || 1, customPrice: null };
+  }
+  const row = document.getElementById('row-' + id);
+  row.classList.toggle('selected', !!cart[id]);
+  updateSubtotalDisplay(id);
+  updateCartBadge();
+}
+
+function changeQty(id, delta) {
+  if (!cart[id]) return;
+  cart[id].qty = Math.max(1, (cart[id].qty || 1) + delta);
+  const el = document.getElementById('qn-' + id);
+  if (el) el.textContent = cart[id].qty;
+  updateSubtotalDisplay(id);
+  updateCartBadge();
+}
+
+function updateCustomPrice(id, val) {
+  if (!cart[id]) return;
+  cart[id].customPrice = val ? parseInt(val) : null;
+  updateSubtotalDisplay(id);
+  updateCartBadge();
+}
+
+function updateSubtotalDisplay(id) {
+  const el = document.getElementById('sub-' + id);
+  if (!el) return;
+  const entry = cart[id];
+  const item = findItem(id);
+  const total = entry ? calcItemTotal(item, entry) : 0;
+  el.textContent = total ? '$' + total.toLocaleString() : '—';
+  if (cartOpen) renderCartExpanded();
+}
+
+function updateCartBadge() {
+  const entries = Object.values(cart);
+  const count = entries.length;
+  let total = 0;
+  entries.forEach(e => total += calcItemTotal(e.item, e));
+  document.getElementById('cartBadge').textContent = count + ' 項';
+  document.getElementById('cartPeekTotal').textContent = '$' + total.toLocaleString();
+  if (cartOpen) renderCartExpanded();
+}
+
+function renderCartExpanded() {
+  const entries = Object.values(cart);
+  const listEl = document.getElementById('cartList');
+  const subEl = document.getElementById('cartSubtotals');
+
+  let rTotal = 0, iTotal = 0;
+  entries.forEach(e => {
+    const t = calcItemTotal(e.item, e);
+    if (e.item.type === 'r') rTotal += t; else iTotal += t;
+  });
+
+  subEl.innerHTML = `
+    <div class="sub-block">
+      <div><span class="tag tag-r sub-tag">收據</span></div>
+      <div class="sub-amount receipt">$${rTotal.toLocaleString()}</div>
+    </div>
+    <div class="sub-block">
+      <div><span class="tag tag-i sub-tag">發票</span></div>
+      <div class="sub-amount invoice">$${iTotal.toLocaleString()}</div>
+    </div>
+  `;
+
+  if (entries.length === 0) {
+    listEl.innerHTML = '<div class="empty-msg">尚未選擇任何項目</div>';
+    return;
+  }
+
+  listEl.innerHTML = '';
+  entries.forEach(e => {
+    const total = calcItemTotal(e.item, e);
+    const detail = e.item.calcLabel
+      ? (e.customPrice ? `自訂 $${e.customPrice}` : '未輸入金額')
+      : (e.item.qtyLabel ? `${e.item.qtyLabel} × ${e.qty}` : (e.qty > 1 ? `× ${e.qty}` : ''));
+    const div = document.createElement('div');
+    div.className = 'cart-item';
+    div.innerHTML = `
+      <div class="ci-dot ${e.item.type}"></div>
+      <div class="ci-info">
+        <div class="ci-name">${e.item.name}</div>
+        ${detail ? `<div class="ci-detail">${detail}</div>` : ''}
+      </div>
+      <span class="ci-amount">${total ? '$' + total.toLocaleString() : '—'}</span>
+      <span class="ci-del" onclick="removeItem('${e.item.id}')">×</span>
+    `;
+    listEl.appendChild(div);
+  });
+}
+
+function removeItem(id) {
+  delete cart[id];
+  // update row if visible
+  const row = document.getElementById('row-' + id);
+  if (row) row.classList.remove('selected');
+  updateCartBadge();
+  renderCartExpanded();
+}
+
+function clearCart() {
+  if (!Object.keys(cart).length) return;
+  if (confirm('確定清除所有項目？')) {
+    cart = {};
+    renderItems();
+    updateCartBadge();
+    renderCartExpanded();
+    toggleCart();
+  }
+}
+
+function toggleCart() {
+  cartOpen = !cartOpen;
+  document.getElementById('cartSheet').classList.toggle('collapsed', !cartOpen);
+  if (cartOpen) renderCartExpanded();
+}
+
+document.getElementById('cartHandle').onclick = toggleCart;
+
+function findItem(id) {
+  for (const cat of categories)
+    for (const item of cat.items)
+      if (item.id === id) return item;
+}
+
+function printReceipt() {
+  const entries = Object.values(cart);
+  if (!entries.length) { alert('請先選擇項目'); return; }
+  let rTotal = 0, iTotal = 0, rLines = [], iLines = [];
+  entries.forEach(e => {
+    const t = calcItemTotal(e.item, e);
+    const qty = e.item.qtyLabel ? `（${e.item.qtyLabel}×${e.qty}）`
+              : (e.item.calcLabel ? '（自訂）' : (e.qty > 1 ? `（×${e.qty}）` : ''));
+    const line = `${e.item.name}${qty}：$${t.toLocaleString()}`;
+    if (e.item.type === 'r') { rTotal += t; rLines.push(line); }
+    else { iTotal += t; iLines.push(line); }
+  });
+  const date = new Date().toLocaleDateString('zh-TW');
+  const w = window.open('','_blank');
+  w.document.write(`<html><head><meta charset="UTF-8"><title>費用明細</title>
+  <style>body{font-family:sans-serif;padding:24px;max-width:420px;margin:0 auto}
+  h2{text-align:center;margin-bottom:4px;font-size:18px}
+  .d{text-align:center;color:#888;font-size:12px;margin-bottom:20px}
+  h3{font-size:13px;margin:16px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}
+  p{font-size:13px;margin:4px 0}
+  .sub{text-align:right;font-size:12px;color:#666;margin-top:6px}
+  .total{font-size:18px;font-weight:bold;text-align:right;margin-top:20px;border-top:2px solid #000;padding-top:10px}
+  </style></head><body>
+  <h2>童顏漾診所</h2><div class="d">${date} 費用明細</div>
+  ${rLines.length?`<h3>🧾 收據項目（醫療）</h3>${rLines.map(l=>`<p>${l}</p>`).join('')}<div class="sub">小計：$${rTotal.toLocaleString()}</div>`:''}
+  ${iLines.length?`<h3>🧾 發票項目（一般）</h3>${iLines.map(l=>`<p>${l}</p>`).join('')}<div class="sub">小計：$${iTotal.toLocaleString()}</div>`:''}
+  <div class="total">合計：$${(rTotal+iTotal).toLocaleString()}</div>
+  <script>window.print();<\/script></body></html>`);
+}
+
+// init
+renderItems();
+updateCartBadge();
+</script>
+</body>
+</html>
